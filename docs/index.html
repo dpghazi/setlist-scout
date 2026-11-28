@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Setlist Scout — Live Artist &amp; Track Explorer</title>
+  <style>
+    :root {
+      --bg: #0a192f;
+      --surface: #112240;
+      --border: #233554;
+      --text: #ccd6f6;
+      --muted: #8892b0;
+      --accent: #64ffda;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.55; min-height: 100vh;
+    }
+    .wrap { max-width: 860px; margin: 0 auto; padding: 36px 20px 64px; }
+    header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
+    h1 { margin: 0; font-size: 1.9rem; letter-spacing: -0.02em; }
+    .subtitle { color: var(--muted); margin: 4px 0 0; font-size: 0.96rem; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem;
+      color: var(--accent); border: 1px solid rgba(100,255,218,0.35);
+      background: rgba(100,255,218,0.08); padding: 5px 11px; border-radius: 999px; text-decoration: none;
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); display: inline-block; }
+    .search-row { display: flex; gap: 10px; margin-bottom: 14px; }
+    input {
+      flex: 1; background: var(--surface); border: 1px solid var(--border); color: var(--text);
+      padding: 11px 14px; border-radius: 8px; font-size: 0.95rem; outline: none;
+    }
+    input:focus { border-color: var(--accent); }
+    button.primary {
+      background: rgba(100,255,218,0.12); color: var(--accent); border: 1px solid var(--accent);
+      padding: 10px 18px; border-radius: 8px; font-size: 0.92rem; cursor: pointer; font-weight: 600;
+    }
+    button.primary:hover { background: rgba(100,255,218,0.2); }
+    .pills { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 24px; }
+    .pill {
+      background: var(--surface); color: var(--muted); border: 1px solid var(--border);
+      padding: 5px 12px; border-radius: 999px; font-size: 0.83rem; cursor: pointer;
+    }
+    .pill:hover, .pill.active { color: var(--accent); border-color: var(--accent); }
+    .bio-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      padding: 20px; margin-bottom: 20px; display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap;
+    }
+    .bio-card img { width: 92px; height: 92px; border-radius: 10px; object-fit: cover; border: 1px solid var(--border); }
+    .bio-body { flex: 1; min-width: 240px; }
+    .bio-body h2 { margin: 0 0 6px; font-size: 1.35rem; }
+    .bio-body p { margin: 0; color: var(--muted); font-size: 0.92rem; }
+    .tracks { display: grid; gap: 10px; }
+    .track {
+      display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px;
+    }
+    .track-left { display: flex; align-items: center; gap: 12px; min-width: 220px; flex: 1; }
+    .track-left img { width: 46px; height: 46px; border-radius: 6px; }
+    .track-title { font-weight: 600; font-size: 0.96rem; }
+    .track-sub { color: var(--muted); font-size: 0.82rem; }
+    audio { height: 32px; max-width: 250px; }
+    .status { color: var(--muted); font-size: 0.85rem; margin-top: 16px; }
+    footer { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; font-size: 0.84rem; color: var(--muted); }
+    footer a { color: var(--accent); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Setlist Scout</h1>
+        <p class="subtitle">Search any artist to pull live Wikipedia context, top tracks, and playable 30s audio previews.</p>
+      </div>
+      <a class="badge" href="https://github.com/dpghazi/setlist-scout" target="_blank" rel="noreferrer">
+        <span class="dot"></span> Live API Demo · GitHub
+      </a>
+    </header>
+
+    <form class="search-row" id="searchForm">
+      <input id="artistInput" type="text" value="Bicep" placeholder="Search artist (e.g. Bicep, Four Tet, Caribou)..." />
+      <button class="primary" type="submit">Scout Artist</button>
+    </form>
+
+    <div class="pills" id="quickPicks">
+      <button class="pill active" data-artist="Bicep">Bicep</button>
+      <button class="pill" data-artist="Four Tet">Four Tet</button>
+      <button class="pill" data-artist="Floating Points">Floating Points</button>
+      <button class="pill" data-artist="Peggy Gou">Peggy Gou</button>
+      <button class="pill" data-artist="Caribou">Caribou</button>
+      <button class="pill" data-artist="Fred again..">Fred again..</button>
+    </div>
+
+    <div id="bio"></div>
+    <div class="tracks" id="tracks"></div>
+    <p class="status" id="status"></p>
+
+    <footer>
+      <span>Live APIs: <a href="https://developer.apple.com/library/archive/documentation/AudioVideo/Conceptual/iTuneSearchAPI/" target="_blank" rel="noreferrer">iTunes Search API</a> + <a href="https://en.wikipedia.org/api/rest_v1/" target="_blank" rel="noreferrer">Wikipedia REST API</a></span>
+      <span>CLI repo uses Spotify OAuth + Setlist.fm · Built by <a href="https://developer-portfolio-gilt-omega.vercel.app/" target="_blank" rel="noreferrer">Donald Ghazi</a></span>
+    </footer>
+  </div>
+
+  <script>
+    async function fetchWikiBio(artist) {
+      try {
+        const searchUrl = `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(artist + " musician electronic")}&format=json&origin=*&srlimit=1`;
+        const sRes = await fetch(searchUrl);
+        const sData = await sRes.json();
+        const title = sData?.query?.search?.[0]?.title;
+        if (!title) return null;
+        const sumRes = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`);
+        if (!sumRes.ok) return null;
+        return await sumRes.json();
+      } catch {
+        return null;
+      }
+    }
+
+    async function scout(artist) {
+      const status = document.getElementById("status");
+      const bioEl = document.getElementById("bio");
+      const tracksEl = document.getElementById("tracks");
+      status.textContent = `Querying live iTunes & Wikipedia APIs for "${artist}"...`;
+      bioEl.innerHTML = "";
+      tracksEl.innerHTML = "";
+
+      try {
+        const itunesUrl = `https://itunes.apple.com/search?term=${encodeURIComponent(artist)}&entity=song&limit=8`;
+        const [itunesRes, wiki] = await Promise.all([fetch(itunesUrl), fetchWikiBio(artist)]);
+        const itunesData = await itunesRes.json();
+        const results = itunesData.results || [];
+
+        const cover = wiki?.thumbnail?.source || results[0]?.artworkUrl100?.replace("100x100", "200x200") || "";
+        bioEl.innerHTML = `
+          <section class="bio-card">
+            ${cover ? `<img src="${cover}" alt="${artist}" />` : ""}
+            <div class="bio-body">
+              <h2>${wiki?.title || artist}</h2>
+              <p>${wiki?.extract || "Live catalog results fetched from iTunes Search API."}</p>
+            </div>
+          </section>
+        `;
+
+        if (!results.length) {
+          status.textContent = `No tracks returned for "${artist}".`;
+          return;
+        }
+
+        tracksEl.innerHTML = results.map(t => `
+          <div class="track">
+            <div class="track-left">
+              <img src="${t.artworkUrl100}" alt="${t.collectionName || t.trackName}" />
+              <div>
+                <div class="track-title">${t.trackName}</div>
+                <div class="track-sub">${t.artistName} · ${t.collectionName || "Single"} (${(t.releaseDate || "").slice(0, 4)})</div>
+              </div>
+            </div>
+            ${t.previewUrl ? `<audio controls preload="none" src="${t.previewUrl}"></audio>` : `<span class="track-sub">No preview</span>`}
+          </div>
+        `).join("");
+
+        status.textContent = `Loaded ${results.length} tracks from iTunes Search API + Wikipedia summary.`;
+      } catch (err) {
+        status.textContent = "API request failed: " + err.message;
+      }
+    }
+
+    document.getElementById("searchForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const val = document.getElementById("artistInput").value.trim();
+      if (val) scout(val);
+    });
+
+    document.querySelectorAll(".pill").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".pill").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        const artist = btn.dataset.artist;
+        document.getElementById("artistInput").value = artist;
+        scout(artist);
+      });
+    });
+
+    scout("Bicep");
+  </script>
+</body>
+</html>
